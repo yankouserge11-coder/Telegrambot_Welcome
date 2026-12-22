@@ -1,0 +1,19 @@
+# Garde le bot réveillé sur Render (offre gratuite = mise en veille après
+# 15 minutes sans requête, puis 2-3 minutes de réveil pendant lesquelles
+# Telegram reçoit une erreur 503 et les demandes d'adhésion se perdent).
+name: Keep bot awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Render
+        run: |
+          code=$(curl -s -o /dev/null -m 240 -w "%{http_code}" https://telegrambot-welcome.onrender.com/telegram || true)
+          echo "Réponse du bot : $code (405 = bot réveillé)"
