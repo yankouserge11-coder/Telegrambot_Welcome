@@ -120,8 +120,10 @@ async def welcome_new_member(
 
     reply_markup = InlineKeyboardMarkup(keyboard)
 
+    # 1. Message de bienvenue en privé. Telegram ne permet de l'envoyer
+    #    qu'AVANT d'accepter la demande (et dans les 5 minutes). S'il ne part
+    #    pas (bot réveillé trop tard...), on accepte quand même le fan.
     try:
-    # 1. Envoi de l'image
         if WELCOME_IMAGE.exists():
             with WELCOME_IMAGE.open("rb") as image_file:
                 await context.bot.send_photo(
@@ -134,28 +136,33 @@ async def welcome_new_member(
                 WELCOME_IMAGE,
             )
 
-    # 2. Envoi du message et des boutons
         await context.bot.send_message(
             chat_id=join_request.user_chat_id,
             text=welcome_message,
             reply_markup=reply_markup,
         )
+    except TelegramError as error:
+        logger.warning(
+            "Message de bienvenue non envoyé à %s : %s",
+            first_name,
+            error,
+        )
 
-    # 3. Acceptation automatique de la demande
+    # 2. Acceptation de la demande, TOUJOURS, même si le message n'est
+    #    pas parti (avant, une erreur d'envoi bloquait l'entrée du fan).
+    try:
         await context.bot.approve_chat_join_request(
             chat_id=join_request.chat.id,
             user_id=user.id,
         )
-
         logger.info(
             "Demande acceptée : %s, identifiant %s",
             first_name,
             user.id,
         )
-
     except TelegramError as error:
-            logger.exception(
-            "Erreur lors du traitement de la demande de %s : %s",
+        logger.exception(
+            "Impossible d'accepter la demande de %s : %s",
             first_name,
             error,
         )
