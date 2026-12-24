@@ -1,5 +1,9 @@
 import logging
 import os
+import threading
+import time
+import urllib.error
+import urllib.request
 
 from pathlib import Path
 from dotenv import load_dotenv
@@ -183,6 +187,28 @@ async def error_handler(
 
 
 # ---------------------------------------------------------
+# Réveil automatique : Render endort le bot après 15 minutes
+# sans visite. Le bot visite sa propre adresse toutes les
+# 10 minutes pour ne jamais s'endormir.
+# ---------------------------------------------------------
+
+KEEP_AWAKE_INTERVAL = 600  # secondes (10 minutes)
+
+
+def keep_awake(url: str) -> None:
+    while True:
+        time.sleep(KEEP_AWAKE_INTERVAL)
+        try:
+            urllib.request.urlopen(url, timeout=30)
+            logger.info("Réveil automatique : OK")
+        except urllib.error.HTTPError:
+            # Réponse 405 attendue : le bot a répondu, il est éveillé.
+            logger.info("Réveil automatique : OK")
+        except Exception as exc:
+            logger.warning("Réveil automatique : échec (%s)", exc)
+
+
+# ---------------------------------------------------------
 # Démarrage du bot
 # ---------------------------------------------------------
 
@@ -205,6 +231,10 @@ def main() -> None:
 
         print("✅ Démarrage du bot en mode webhook.")
         print(f"Webhook : {webhook_url}")
+
+        threading.Thread(
+            target=keep_awake, args=(webhook_url,), daemon=True
+        ).start()
 
         application.run_webhook(
             listen="0.0.0.0",
