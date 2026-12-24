@@ -95,7 +95,11 @@ async def welcome_new_member(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ) -> None:
-    """Accueille et accepte automatiquement une demande d'adhésion."""
+    """Accepte automatiquement une demande d'adhésion, sans message privé.
+
+    24/12/2026 : le message de bienvenue en privé (photo + texte + bouton)
+    est retiré à la demande de Valentina. Le bot accepte seulement le fan.
+    """
 
     join_request = update.chat_join_request
 
@@ -105,55 +109,6 @@ async def welcome_new_member(
     user = join_request.from_user
     first_name = user.first_name or "toi"
 
-    welcome_message = (
-        f"💕 Bienvenue dans mon petit univers, {first_name} ! 🌸\n\n"
-        "Je suis vraiment heureuse de t'accueillir ici. Merci d'avoir rejoint mon canal Telegram. 🥰\n\n"
-        "✨ Ici, tu découvriras chaque jour un aperçu de mon quotidien : selfies, photos inédites, petites vidéos, coulisses du bureau et bien d'autres surprises. 💖\n\n"
-        "💌 Et si tu veux me parler, écris-moi en privé : touche le bouton juste en dessous 👇\n\n"
-        "💖 Passe régulièrement sur le canal, de nouvelles publications arrivent très souvent… 😉✨"
-    )
-
-    keyboard = [
-        [
-            InlineKeyboardButton(
-                "💌 M'écrire en privé",
-                url=TELEGRAM_PRIVATE_LINK,
-            )
-        ],
-    ]
-
-    reply_markup = InlineKeyboardMarkup(keyboard)
-
-    # 1. Message de bienvenue en privé. Telegram ne permet de l'envoyer
-    #    qu'AVANT d'accepter la demande (et dans les 5 minutes). S'il ne part
-    #    pas (bot réveillé trop tard...), on accepte quand même le fan.
-    try:
-        if WELCOME_IMAGE.exists():
-            with WELCOME_IMAGE.open("rb") as image_file:
-                await context.bot.send_photo(
-                    chat_id=join_request.user_chat_id,
-                    photo=image_file,
-                )
-        else:
-            logger.warning(
-                "Image de bienvenue introuvable : %s",
-                WELCOME_IMAGE,
-            )
-
-        await context.bot.send_message(
-            chat_id=join_request.user_chat_id,
-            text=welcome_message,
-            reply_markup=reply_markup,
-        )
-    except TelegramError as error:
-        logger.warning(
-            "Message de bienvenue non envoyé à %s : %s",
-            first_name,
-            error,
-        )
-
-    # 2. Acceptation de la demande, TOUJOURS, même si le message n'est
-    #    pas parti (avant, une erreur d'envoi bloquait l'entrée du fan).
     try:
         await context.bot.approve_chat_join_request(
             chat_id=join_request.chat.id,
